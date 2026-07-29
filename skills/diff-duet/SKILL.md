@@ -22,7 +22,8 @@ install it rather than failing partway through.
   required order described in [The run command](#the-run-command). If none of
   those locations provides the command, stop and tell the user to install the
   CLI with npm or Cargo. Users never install difit or the web shell separately.
-- **`python3`** runs the transcript validator `scripts/validate.py`.
+- **`python3`** runs the transcript validator `scripts/validate.py` and the
+  guide coverage gate `scripts/check-guide-coverage.py`.
 - **`gh`** — GitHub CLI, **optional** (used only in PR review mode, and even
   there it's not required). The whole skill works without it: PR review pulls the
   diff with plain `git` and reads PR metadata via `scripts/get-pr-info.py`, which
@@ -301,10 +302,14 @@ The summary tells the reviewer:
 1. What was prepared (round, branch+comparison, file/thread counts; for
    continue mode also: commits made, comments addressed, comments still
    open if any).
-2. Logical groupings of files — group by the underlying concern (a
-   feature, a refactor, a fix). Order groups so earlier ones supply
-   context for later ones. Within a group, order files so a reviewer can
-   read top-to-bottom without back-tracking.
+2. Logical groupings of files: group by the underlying concern (a feature, a
+   refactor, a fix). Prefer many small, tightly scoped groups over a few
+   massive ones. Each group should be one constrained logical unit, not a
+   grab-bag. Split a large group at natural subsystem, layer, feature, or
+   directory seams. This is a bias, not a hard file-count limit: do not force
+   an unnatural split. Order groups so earlier ones supply context for later
+   ones, and order files so a reviewer can read top-to-bottom without
+   back-tracking.
 3. Per-file: comment count and a short tag (≤6 words) explaining why
    that file sits in that group.
 4. *Optional* one- or two-sentence file-purpose note beneath a file row
@@ -430,7 +435,9 @@ You own five files:
 present in the diff at that moment. Never omit a file** — not lockfiles, not
 generated output, not binaries. This is a hard rule across all three files
 (`-guide.md`, `-guide.json`, `-reviewed.json`): the group roster is a **complete
-partition** of the diff's files at write time.
+partition** of the diff's files at write time. Run
+`scripts/check-guide-coverage.py` after every guide write and fix all reported
+missing or stale files before continuing.
 
 Why: it's what makes the web shell's **"new files not in guide"** signal
 trustworthy. With a complete guide, the only files difit shows that the guide
@@ -463,8 +470,15 @@ it never disappears.)
   request, or after a mark-reviewed request, rewrite the guide from the current
   diff + the reviewed state.
 
-Always run the validator on the transcript as usual; the guide itself is plain
-markdown and needs no validation.
+Always run the validator on the transcript as usual. The guide itself needs no
+schema validation, but run this coverage gate on every rewrite:
+
+```bash
+python3 <skill-dir>/scripts/check-guide-coverage.py <guide-json-path> <comparison-key>
+```
+
+It compares the union of files across the guide groups with the current diff
+and exits non-zero with the offenders if either set differs.
 
 ### Guide format
 
@@ -1166,8 +1180,9 @@ For `/diff-duet cleanup`:
 | Test plan | `testPlanPath` from artifact lookup |
 | Reviewed state | `reviewedStatePath` from artifact lookup |
 | Session metadata | `sessionMetaPath` from artifact lookup |
-| CLI documentation | [diff-duet README](https://github.com/AvandarLabs/avandar/blob/main/apps/diff-duet-cli/README.md) |
+| CLI documentation | [diff-duet README](https://github.com/AvandarLabs/diff-duet/blob/main/README.md) |
 | Validate the transcript | `python3 <skill-dir>/scripts/validate.py <path>` |
+| Gate guide coverage | `python3 <skill-dir>/scripts/check-guide-coverage.py <guide-json-path> <comparison-key>` |
 | Detect package manager | `sh <skill-dir>/scripts/detect-pm.sh` |
 | Resolve reviewer handle | `sh <skill-dir>/scripts/get-reviewer-name.sh` (GitHub/git handle, default `reviewer`) |
 | Read a PR's metadata (no `gh` needed) | `python3 <skill-dir>/scripts/get-pr-info.py <number>` (gh if present, else GitHub REST API) |
