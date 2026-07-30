@@ -1,6 +1,6 @@
 ---
 name: diff-duet
-description: Use when preparing or updating the environment-scoped transcript for the user's `diff-duet` workflow, including the initial review of a diff, reviewing a GitHub pull request locally so the user can vet the agent's review before doing their own (`/diff-duet pr <number>`, also aliased `pre`, `pre-review`, `auto`, and triggered by natural language that asks the agent to review a PR/diff for the user, e.g. "review this PR for me", "prepare a diff review", "pre-review PR 123"; the request to *review* is what triggers it, "prepare a diff for review" without asking the agent to review does not), responding to reviewer comments left in difit (`/diff-duet continue|respond|address comments`), re-printing the chat summary block for an existing review (`/diff-duet summary`), regenerating or updating the diff guide and its reviewed state ("regenerate the diff guide", "group N is reviewed", "I reviewed <file>", "what have I reviewed?", "what's left to review?"), or cleaning up stale `.difit/` files.
+description: Use when recording material code-change decisions for later Diff Duet review; preparing or updating a Diff Duet transcript, guide, summary, test plan, or reviewed state; reviewing a pull request locally for the user; responding to review comments; reprinting a review summary; or cleaning stale review artifacts.
 ---
 
 # DiffDuet
@@ -66,6 +66,56 @@ is **not** PR review mode. Trust your natural-language judgment here; these
 examples are guardrails, not a keyword matcher.
 
 ## Shared rules (apply in every mode)
+
+### Decision log
+
+When this skill is active and you make changes in a Git repository, maintain a
+concise log of material changes and decisions for the user's later review.
+Outside a Git repository, skip the log.
+
+Store it at:
+
+```text
+.diff-duet/<normalized-branch-name>_explanations.md
+```
+
+Normalize the current branch name by replacing every `/` with `-`. For
+example, `feat/photo-crop` becomes
+`.diff-duet/feat-photo-crop_explanations.md`; `main` becomes
+`.diff-duet/main_explanations.md`.
+
+Format each entry as:
+
+```text
+path/to/file.ts:L1-L6
+{CHANGE_TYPE}: {change-explanation}
+```
+
+The path must be repo-relative. Identify either one line (`L1`) or a line range
+(`L1-L6`).
+
+Use an appropriate path marker when the file was added or deleted. Keep the
+explanation high-level and decision-focused; do not narrate individual lines.
+
+Choose one of these change types:
+
+- `FEATURE`: new capability or user-facing functionality.
+- `BUGFIX`: repaired broken behavior.
+- `REFACTOR`: restructuring without behavior change.
+- `ARCHITECTURE`: changed boundaries, layers, or system shape.
+- `LOGIC`: changed business rules, control flow, or behavior.
+- `API`: changed a public interface.
+- `SCHEMA`: changed a database or data model.
+- `SECURITY`: changed authentication, authorization, input validation, or
+  secret handling.
+- `DOCUMENTATION`: changed user, operator, architecture, or developer
+  documentation.
+- `TEST`: changed test coverage, fixtures, harnesses, or test-only behavior.
+- `BUILD`: changed build, packaging, release, or CI configuration.
+- `DEPENDENCY`: added, removed, or changed a dependency.
+- `TOOLING`: changed developer tools or automation not covered by build
+  configuration.
+- `STYLE`: changed only formatting or style, without behavior changes.
 
 ### File paths (must match `diff-duet` exactly)
 
@@ -670,11 +720,12 @@ Do not commit, push, or change source files in diff guide mode.
 Use when there's no live conversation to continue.
 
 1. Resolve repo root, current branch, and comparison key.
-2. Check for `.difit/<exact-branch-name>_explanations.md` (note: uses the
-   exact branch name with slashes, not the slug). If present, use it as
-   the candidate set; verify each entry against the actual diff and select
-   only the ones that help a human reviewer. Skip stale/redundant/obvious
-   ones. Keep the markdown file intact for reference.
+2. Check for the decision log at
+   `.diff-duet/<normalized-branch-name>_explanations.md`, replacing every `/`
+   in the branch name with `-`. If present, use it as the candidate set;
+   verify each entry against the actual diff and select only the ones that help
+   a human reviewer. Skip stale, redundant, or obvious entries. Keep the
+   markdown file intact for reference.
 3. If no explanations file, inspect the diff directly:
    - `.`     → `git diff -- .`
    - `staged` → `git diff --staged`
